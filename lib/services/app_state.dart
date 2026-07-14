@@ -465,7 +465,7 @@ class AppState extends ChangeNotifier {
     logs.clear();
     history.clear();
     xp = 0;
-    _applyConsistency(); // leere Logs -> Streak 0, Schild 1, Start null
+    _applyConsistency(); // leere Logs -> Streak 0, Schild 0, Start null
     save();
     notifyListeners();
   }
