@@ -225,13 +225,16 @@ class ConsistencyState {
 /// EINZIGE Quelle der Wahrheit fuer Streak (in Tagen) und Gnadentage.
 /// Streak = vergangene Tage des aktuellen Konsistenz-Laufs (BAUPLAN §5).
 /// - Luecke <= [graceMaxGapDays]: Lauf laeuft weiter.
-/// - Groessere Luecke: ein Schild ueberbrueckt sie; ohne Schild -> Reset.
-/// - Schilde wachsen um 1 je [shieldRegenDays] (ein Gnadentag pro Woche),
-///   gedeckelt auf [maxShields]; jeder neue Lauf startet mit einem Schild.
+/// - Luecke <= [bridgeMaxGapDays] und Schild vorhanden: Gnadentag ueberbrueckt
+///   sie (eine kranke Woche).
+/// - Groessere Luecke ODER kein Schild: Reset. Schilde werden ausschliesslich
+///   aus aktiver Konsistenz verdient (1 je [shieldEarnDays]), NIE aus der Pause
+///   selbst — das verhindert, dass eine lange Pause sich selbst ueberbrueckt.
 class StreakPolicy {
-  static const int graceMaxGapDays = 3;
+  static const int graceMaxGapDays = 3; // normale Toleranz zwischen Einheiten
+  static const int bridgeMaxGapDays = 7; // ein Schild ueberbrueckt max. 1 Woche
   static const int maxShields = 1;
-  static const int shieldRegenDays = 7;
+  static const int shieldEarnDays = 7; // 1 Schild je 7 aktive Lauf-Tage
 
   static ConsistencyState replay(List<DateTime> dates) {
     final days = dates.map((d) => DateTime(d.year, d.month, d.day)).toList()
@@ -240,29 +243,29 @@ class StreakPolicy {
     for (final d in days) {
       if (uniq.isEmpty || uniq.last != d) uniq.add(d);
     }
-    if (uniq.isEmpty) return const ConsistencyState(0, null, 1, null);
+    if (uniq.isEmpty) return const ConsistencyState(0, null, 0, null);
 
     DateTime runStart = uniq.first;
-    DateTime shieldAnchor = uniq.first;
-    int shields = 1;
+    int shields = 0;
+    int lastEarnRunDay = 0;
 
     for (int i = 1; i < uniq.length; i++) {
-      // Woechentlicher Schild-Nachschub seit dem letzten Anker.
-      final weeks = uniq[i].difference(shieldAnchor).inDays ~/ shieldRegenDays;
-      if (weeks > 0) {
-        final grown = shields + weeks;
-        shields = grown > maxShields ? maxShields : grown;
-        shieldAnchor = shieldAnchor.add(Duration(days: weeks * shieldRegenDays));
-      }
       final gap = uniq[i].difference(uniq[i - 1]).inDays;
       if (gap <= graceMaxGapDays) {
-        // Lauf laeuft weiter
-      } else if (shields > 0) {
-        shields -= 1; // Gnadentag eingesetzt
+        // kurze Pause -> Lauf laeuft weiter
+      } else if (gap <= bridgeMaxGapDays && shields > 0) {
+        shields -= 1; // Gnadentag ueberbrueckt eine (kranke) Woche
       } else {
-        runStart = uniq[i]; // Reset: neuer Lauf
-        shieldAnchor = uniq[i];
-        shields = 1;
+        // laengere Pause bricht den Lauf
+        runStart = uniq[i];
+        shields = 0;
+        lastEarnRunDay = 0;
+      }
+      // Schilde nur aus der aktiven Lauflaenge verdienen (nie aus der Pause).
+      final runDays = uniq[i].difference(runStart).inDays;
+      while (runDays - lastEarnRunDay >= shieldEarnDays && shields < maxShields) {
+        shields += 1;
+        lastEarnRunDay += shieldEarnDays;
       }
     }
 
