@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../theme/app_theme.dart';
 import '../models/models.dart';
+import '../widgets/common.dart';
 import 'session_detail_screen.dart';
 
 class HistoryScreen extends StatelessWidget {
@@ -181,12 +182,7 @@ class HistoryScreen extends StatelessWidget {
     final working = sets.where((s) => !s.isWarmup).toList();
     if (working.isEmpty) return const SizedBox.shrink();
 
-    final parts = working.take(4).map((s) {
-      final w = s.weight == s.weight.roundToDouble()
-          ? s.weight.toStringAsFixed(0)
-          : s.weight.toStringAsFixed(1);
-      return '$w×${s.reps}';
-    }).join('  ');
+    final parts = working.take(4).map(setLabel).join('  ');
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),

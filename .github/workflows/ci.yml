@@ -29,14 +29,14 @@ jobs:
       - name: Plattform-Dateien (web) erzeugen
         run: flutter create --platforms=web .
 
-      - name: Kaputte Standard-Test-Vorlage entfernen
-        run: rm -f test/widget_test.dart
-
       - name: Pakete laden
         run: flutter pub get
 
       - name: Analyse
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Tests
+        run: flutter test
 
       - name: Web-Build
         run: flutter build web --release --base-href "/Project-newPrime/"

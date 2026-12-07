@@ -10,6 +10,10 @@ import 'workout_screen.dart';
 import 'history_screen.dart';
 import 'program_builder_screen.dart';
 import 'session_detail_screen.dart';
+import 'settings_screen.dart';
+import 'exercise_picker_screen.dart';
+import '../widgets/common.dart';
+import 'dart:async';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -25,6 +29,17 @@ class HomeScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
               children: [
                 _topBar(context),
+                if (state.hasActiveWorkout) ...[
+                  const SizedBox(height: 12),
+                  const ActiveWorkoutBanner(),
+                ],
+                if (state.saveFailed) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                      'Speichern fehlgeschlagen — bitte in den Einstellungen '
+                      'ein Backup exportieren.',
+                      style: TextStyle(fontSize: 12, color: AppColors.danger)),
+                ],
                 const SizedBox(height: 12),
                 Center(
                   child: AuraEyes(
@@ -66,103 +81,26 @@ class HomeScreen extends StatelessWidget {
                 fontWeight: FontWeight.w500)),
         Row(
           children: [
-            GestureDetector(
-              onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const HistoryScreen())),
-              child: const Icon(Icons.history,
-                  size: 20, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 14),
-            GestureDetector(
-              onTap: () => _showImportDialog(context),
-              child: const Icon(Icons.file_upload_outlined,
-                  size: 20, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 12),
-            const Icon(Icons.bolt, size: 18, color: AppColors.textSecondary),
+            _iconButton(context, Icons.history, 'Verlauf',
+                () => const HistoryScreen()),
+            _iconButton(context, Icons.fitness_center, 'Übungen',
+                () => const ExercisePickerScreen()),
+            _iconButton(context, Icons.settings_outlined, 'Einstellungen',
+                () => const SettingsScreen()),
           ],
         ),
       ],
     );
   }
 
-  Future<void> _showImportDialog(BuildContext context) async {
-    final state = context.read<AppState>();
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Trainingsdaten laden',
-            style: TextStyle(color: AppColors.textPrimary, fontSize: 16)),
-        content: const Text(
-          'Lade die eingebettete Historie (deine vollständigen Hevy-Daten, '
-          'kein Datei-Upload nötig) oder importiere eine neue CSV-Datei. '
-          'Die bestehende Historie wird ersetzt; XP, Level und Streak werden '
-          'neu berechnet.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'cancel'),
-            child: const Text('Abbrechen',
-                style: TextStyle(color: AppColors.textSecondary)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'csv'),
-            child: const Text('CSV wählen',
-                style: TextStyle(color: AppColors.textSecondary)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'embedded'),
-            child: const Text('Eingebettete Daten',
-                style: TextStyle(color: AppColors.aura)),
-          ),
-        ],
-      ),
-    );
-    if (choice == null || choice == 'cancel' || !context.mounted) return;
-
-    if (choice == 'embedded') {
-      final result = state.applyEmbeddedSeed();
-      if (!context.mounted) return;
-      _showImportResult(context, result);
-      return;
-    }
-
-    final result = await state.importHevyCsv();
-    if (!context.mounted) return;
-
-    if (result == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Import fehlgeschlagen oder abgebrochen.'),
-          backgroundColor: AppColors.surface,
-        ),
-      );
-      return;
-    }
-    _showImportResult(context, result);
-  }
-
-  void _showImportResult(BuildContext context, Map<String, int> result) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Import erfolgreich',
-            style: TextStyle(color: AppColors.textPrimary, fontSize: 16)),
-        content: Text(
-          '${result['sessions']} Sessions · ${result['sets']} Sätze\n'
-          'XP: ${result['xp']}  ·  Streak: ${result['streak']}',
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('OK', style: TextStyle(color: AppColors.aura)),
-          ),
-        ],
-      ),
+  Widget _iconButton(BuildContext context, IconData icon, String tooltip,
+      Widget Function() page) {
+    return IconButton(
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 20, color: AppColors.textSecondary),
+      onPressed: () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => page())),
     );
   }
 
@@ -453,10 +391,14 @@ class HomeScreen extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(e.name,
-                              style: const TextStyle(
-                                  fontSize: 13, color: AppColors.textPrimary)),
-                          Text('${e.targetSets} x ${e.repMin}-${e.repMax}',
+                          Flexible(
+                            child: Text(e.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textPrimary)),
+                          ),
+                          Text(targetLabel(e, state.kindOf(e.name)),
                               style: const TextStyle(
                                   fontSize: 12, color: AppColors.textTertiary)),
                         ],
@@ -480,15 +422,26 @@ class HomeScreen extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(9)),
               ),
-              onPressed: () {
-                state.startSession(session);
-                Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const WorkoutScreen()));
-              },
-              child: const Text('Session starten',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
+              onPressed: () => state.hasActiveWorkout
+                  ? openWorkout(context)
+                  : openWorkout(context, session: session),
+              child: Text(
+                  state.hasActiveWorkout
+                      ? 'Laufendes Training fortsetzen'
+                      : 'Session starten',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
             ),
           ),
+          if (!state.hasActiveWorkout)
+            Center(
+              child: TextButton.icon(
+                onPressed: () => openWorkout(context, empty: true),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Freies Training starten'),
+                style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textSecondary),
+              ),
+            ),
         ],
       ),
     );
@@ -518,10 +471,12 @@ class HomeScreen extends StatelessWidget {
         Row(
           children: [
             const Text('TRAININGSPLAN', style: AppTheme.label),
-            const Spacer(),
-            GestureDetector(
+            const SizedBox(width: 12),
+            Expanded(
+              child: GestureDetector(
               onTap: () => _showProgramPicker(context, state),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Flexible(
                     child: Text(program.name,
@@ -536,6 +491,15 @@ class HomeScreen extends StatelessWidget {
                       size: 16, color: AppColors.textSecondary),
                 ],
               ),
+            ),
+            ),
+            IconButton(
+              tooltip: 'Plan bearbeiten',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.edit_outlined,
+                  size: 18, color: AppColors.textSecondary),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ProgramBuilderScreen(existing: program))),
             ),
           ],
         ),
@@ -655,34 +619,47 @@ class HomeScreen extends StatelessWidget {
                               style: const TextStyle(
                                   fontSize: 11,
                                   color: AppColors.textTertiary)),
-                          trailing: p.isCustom
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.edit,
-                                          size: 18,
-                                          color: AppColors.textSecondary),
-                                      onPressed: () {
-                                        Navigator.of(ctx).pop();
-                                        Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                                builder: (_) =>
-                                                    ProgramBuilderScreen(
-                                                        existing: p)));
-                                      },
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete_outline,
-                                          size: 18, color: AppColors.danger),
-                                      onPressed: () {
-                                        state.deleteCustomProgram(p.name);
-                                        Navigator.of(ctx).pop();
-                                      },
-                                    ),
-                                  ],
-                                )
-                              : null,
+                          trailing: PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert,
+                                size: 18, color: AppColors.textSecondary),
+                            onSelected: (a) async {
+                              if (a == 'edit' || a == 'copy') {
+                                Navigator.of(ctx).pop();
+                                Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => ProgramBuilderScreen(
+                                        existing: a == 'copy'
+                                            ? Program(
+                                                name: p.name,
+                                                sessions: p.sessions)
+                                            : p)));
+                              } else if (a == 'delete') {
+                                final ok = await confirmDialog(ctx,
+                                    title: '„${p.name}“ löschen?',
+                                    message: 'Der Plan wird entfernt. Deine '
+                                        'Trainingshistorie bleibt erhalten.',
+                                    confirm: 'Löschen',
+                                    destructive: true);
+                                if (ok) state.deleteCustomProgram(p.name);
+                                if (ok && ctx.mounted) Navigator.of(ctx).pop();
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                  value: 'edit',
+                                  child: Text(p.isCustom
+                                      ? 'Bearbeiten'
+                                      : 'Als eigenen Plan anpassen')),
+                              if (p.isCustom)
+                                const PopupMenuItem(
+                                    value: 'copy', child: Text('Duplizieren')),
+                              if (p.isCustom)
+                                const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text('Löschen',
+                                        style: TextStyle(
+                                            color: AppColors.danger))),
+                            ],
+                          ),
                           onTap: () {
                             state.selectProgram(p.name);
                             Navigator.of(ctx).pop();
@@ -694,7 +671,7 @@ class HomeScreen extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.add_circle_outline,
                             color: AppColors.aura, size: 20),
-                        title: const Text('Neuen Plan erstellen',
+                        title: const Text('Neuen Trainingsblock erstellen',
                             style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -717,49 +694,153 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  // Harte Saetze pro Muskel in den letzten 7 Tagen (sekundaer = 0,5).
+  // Richtwert Hypertrophie: ca. 10-20 Saetze pro Muskel und Woche.
   Widget _weeklyVolume(AppState state) {
-    final vol = state.weeklyVolume();
-    if (vol.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    final maxVol = vol.values.reduce((a, b) => a > b ? a : b);
+    final vol = state.weeklySets();
+    if (vol.isEmpty) return const SizedBox.shrink();
     final entries = vol.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    const scaleMax = 20.0;
+    String fmt(double v) =>
+        v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('WOCHENVOLUMEN', style: AppTheme.label),
-        const SizedBox(height: 10),
-        ...entries.map((e) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 80,
-                    child: Text(e.key.label,
-                        style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary)),
-                  ),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(
-                        value: maxVol == 0 ? 0 : e.value / maxVol,
-                        minHeight: 8,
-                        backgroundColor: AppColors.surfaceAlt,
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppColors.auraDeep),
-                      ),
+        SectionLabel('SÄTZE PRO MUSKEL · 7 TAGE',
+            trailing: Text(
+                '${state.workoutsThisWeek()} Trainings diese Woche · '
+                '${(state.weeklyTonnage() / 1000).toStringAsFixed(1)} t',
+                style: const TextStyle(
+                    fontSize: 11, color: AppColors.textTertiary))),
+        ...entries.map((e) {
+          final inRange = e.value >= 10;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 110,
+                  child: Text(e.key.label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary)),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: (e.value / scaleMax).clamp(0.0, 1.0),
+                      minHeight: 8,
+                      backgroundColor: AppColors.surfaceAlt,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                          inRange ? AppColors.aura : AppColors.auraDeep),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text('${e.value.round()} kg',
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 34,
+                  child: Text(fmt(e.value),
+                      textAlign: TextAlign.right,
                       style: const TextStyle(
                           fontSize: 11, color: AppColors.textTertiary)),
-                ],
-              ),
-            )),
+                ),
+              ],
+            ),
+          );
+        }),
+        const Text('Primärer Muskel = 1 Satz, sekundärer = ½. Richtwert '
+            'Muskelaufbau: ~10–20 Sätze pro Muskel und Woche.',
+            style: TextStyle(fontSize: 10, color: AppColors.textTertiary)),
       ],
+    );
+  }
+}
+
+/// Banner "Training laeuft" mit Live-Zeit und Pause; Tipp fuehrt zurueck.
+class ActiveWorkoutBanner extends StatefulWidget {
+  const ActiveWorkoutBanner({super.key});
+
+  @override
+  State<ActiveWorkoutBanner> createState() => _ActiveWorkoutBannerState();
+}
+
+class _ActiveWorkoutBannerState extends State<ActiveWorkoutBanner> {
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      context.read<AppState>().tick();
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final w = state.activeWorkout;
+    if (w == null) return const SizedBox.shrink();
+    final elapsed = DateTime.now().difference(w.startedAt);
+    return Material(
+      color: AppColors.streak.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => openWorkout(context),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.streak.withValues(alpha: 0.6)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.fitness_center,
+                  color: AppColors.streak, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('TRAINING LÄUFT',
+                        style: TextStyle(
+                            fontSize: 10,
+                            letterSpacing: 1.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.streak)),
+                    const SizedBox(height: 2),
+                    Text(
+                        '${w.name} · ${AppState.formatDuration(elapsed)}'
+                        '${state.isResting ? ' · Pause ${fmtRest(state.restRemaining)}' : ''}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary)),
+                    Text('${w.doneSets}/${w.totalSets} Sätze erledigt',
+                        style: const TextStyle(
+                            fontSize: 11, color: AppColors.textSecondary)),
+                  ],
+                ),
+              ),
+              const Text('Fortsetzen',
+                  style: TextStyle(
+                      color: AppColors.streak, fontWeight: FontWeight.w600)),
+              const Icon(Icons.chevron_right, color: AppColors.streak),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
