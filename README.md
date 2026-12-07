@@ -4,12 +4,22 @@ Erste lauffähige Basis-Version. Läuft komplett lokal (kein Internet/Backend n�
 
 ## Was drin ist
 
-- **Home-Dashboard**: Aura-Orb mit Level, Rang-Badge, XP-Leiste, Streak, Aura-Stufe, heutiges Workout, Wochenvolumen.
-- **Workout-Tracking**: Sätze loggen (Gewicht / Wdh / RPE), Aufwärmsätze separat, Pause-Timer, Satz abhaken (mit Haptik am Handy).
-- **Gamification-Logik**: Streak-basierte Aura-Stufen (Flacker → Sovereign), XP/Level, Double-Progression-Vorschlag, PR-Erkennung → „Boss-Moment".
-- **Default-Template**: Upper/Lower 4× mit gemischten Wdh-Bereichen.
+- **Home-Dashboard**: Aura-Augen, Level/XP, Streak, nächster Trainingstag, Banner „Training läuft“ (mit Live-Zeit und Restpause), Sätze pro Muskel der letzten 7 Tage.
+- **Übungsbibliothek** (~190 Übungen): alle Übungen aus der Hevy-Historie (gleiche Namen → Historie & Progression greifen) plus typische Standardübungen. Suche, Muskel-Filter, zuletzt trainiert. Eigene Übungen anlegen (Name + primäre Muskelgruppe Pflicht, sekundäre optional, Equipment, Tracking-Art Gewicht×Wdh / Wdh / Zeit). Übungen bearbeiten, umbenennen (wirkt auf Historie und Pläne), doppelte zusammenführen, ausblenden/wiederherstellen.
+- **Trainingsblöcke (Pläne)**: eigene Pläne anlegen, Tage hinzufügen/umbenennen/duplizieren/sortieren, Übungen aus der Bibliothek hinzufügen (Mehrfachauswahl), tauschen, per Griff sortieren, wegwischen; pro Übung Sätze, Wdh-Bereich, Pause, Notiz. Vorlagen werden als eigene Kopie angepasst. Der aktuelle Upper/Lower-Plan ist als eigener Plan angelegt.
+- **Laufendes Training**: Sätze und Übungen jederzeit hinzufügen/entfernen/tauschen/sortieren; Satztypen (Aufwärmen, Drop, Versagen); „Vorher“-Werte der letzten Einheit; Double-Progression-Hinweis; RPE/Tempo/Notiz pro Satz.
+- **Pausentimer**: pro Übung und pro einzelnem Satz einstellbar, auch während er läuft (−15/+15/Skip). Läuft über Zeitstempel → stimmt auch nach Hintergrund/Reload. Nach Aufwärmsätzen standardmäßig max. 60 s.
+- **Training läuft** ist klar erkennbar: Live-Zeit im Kopf, pulsierender Punkt, Banner auf der Startseite, Tab-Titel `● 12:34 · Upper A`, Benachrichtigung „Training läuft“ (+ Hinweis bei Pausenende, wenn die App im Hintergrund ist). Bildschirm bleibt an (Wake Lock).
+- **Absturzsicher**: das laufende Training wird laufend gespeichert und überlebt Reload/Schließen.
+- **Plan-Update nach dem Training**: Wurde anders trainiert als geplant, bietet die App an, Übungen/Reihenfolge/Satzanzahl in den Plan zu übernehmen.
+- **Übungs-Profil**: bestes e1RM, Max-Gewicht, Verlauf als Kurve, alle Einheiten.
+- **Daten**: Backup als JSON exportieren/wiederherstellen, Hevy-CSV importieren (ergänzt, ohne Duplikate), eingebettete Hevy-Historie bis 03.12.2026.
+- **Gamification**: Streak-basierte Aura-Stufen, XP/Level, PR-Erkennung → „Boss-Moment“.
 
-Die animierten Anime-Augen sind noch ein Platzhalter (pulsierender Aura-Ring in der Stufen-Farbe). Die echten Rive-Assets kommen, sobald wir den Augen-Stil final fixiert haben.
+### Hinweise zu Benachrichtigungen (Web/PWA)
+- Funktioniert in Chrome/Android und auf dem iPhone **nur als installierte App** („Zum Home-Bildschirm“, iOS 16.4+). Beim ersten Training auf „Erlauben“ tippen.
+- Browser drosseln Apps im Hintergrund: Die Benachrichtigung zeigt Startzeit und Pausenende als Uhrzeit (keine sekündlich tickende Uhr). Der Pausen-Hinweis kommt im Hintergrund ggf. etwas verzögert.
+- Native Android/iOS-Builds haben noch keine Benachrichtigungen (dafür wäre `flutter_local_notifications` nötig).
 
 ---
 

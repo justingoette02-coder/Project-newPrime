@@ -21,3 +21,6 @@ pubspec.lock
 .idea/
 .vscode/
 *.iml
+
+# Von flutter create erzeugt
+.metadata

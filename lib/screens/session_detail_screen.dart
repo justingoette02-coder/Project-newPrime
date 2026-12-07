@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../services/app_state.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'exercise_detail_screen.dart';
 import 'workout_screen.dart';
 
 /// Uebersicht eines Trainingstags — geplant (Uebungen + letzte Stats + Start)
@@ -45,7 +47,11 @@ class SessionDetailScreen extends StatelessWidget {
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textTertiary)),
               const SizedBox(height: 12),
-              ...session.exercises.map((ex) => _plannedExercise(state, ex)),
+              ...session.exercises.map((ex) => GestureDetector(
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => ExerciseDetailScreen(name: ex.name))),
+                    child: _plannedExercise(state, ex),
+                  )),
             ],
           ),
         ),
@@ -61,11 +67,7 @@ class SessionDetailScreen extends StatelessWidget {
                   foregroundColor: AppColors.bg,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: () {
-                  state.startSession(session);
-                  Navigator.of(context).pushReplacement(MaterialPageRoute(
-                      builder: (_) => const WorkoutScreen()));
-                },
+                onPressed: () => openWorkout(context, session: session),
                 child: const Text('Session starten',
                     style: TextStyle(fontWeight: FontWeight.w600)),
               ),
@@ -100,7 +102,7 @@ class SessionDetailScreen extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary)),
               ),
-              Text('${ex.targetSets} x ${ex.repMin}-${ex.repMax}',
+              Text(targetLabel(ex, state.kindOf(ex.name)),
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textTertiary)),
             ],
@@ -192,7 +194,7 @@ class SessionDetailScreen extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: 12, color: AppColors.textTertiary)),
                     ),
-                    Text('${_fmt(s.weight)} kg x ${s.reps}',
+                    Text(setLabel(s),
                         style: const TextStyle(
                             fontSize: 13, color: AppColors.textSecondary)),
                     if (extras.isNotEmpty) ...[
@@ -245,7 +247,7 @@ class SessionDetailScreen extends StatelessWidget {
   }
 
   static String _setsLabel(List<CompletedSet> sets) =>
-      sets.take(5).map((s) => '${_fmt(s.weight)}x${s.reps}').join('  ');
+      sets.take(5).map(setLabel).join('  ');
 
   static String _fmt(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);

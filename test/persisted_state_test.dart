@@ -26,7 +26,33 @@ void main() {
             muscle: MuscleGroup.chest,
             date: DateTime(2024, 8, 21)),
       ],
-      logs: const [],
+      logs: [
+        WorkoutLog(
+          sessionName: 'Upper A',
+          date: DateTime(2024, 8, 21),
+          xpEarned: 10,
+          sets: [
+            CompletedSet(
+                exerciseName: 'Bankdruecken',
+                weight: 100,
+                reps: 5,
+                tempo: '3-1-1',
+                type: SetType.dropset,
+                muscle: MuscleGroup.chest,
+                date: DateTime(2024, 8, 21)),
+          ],
+        ),
+      ],
+      customExercises: const [
+        ExerciseDefinition(
+            name: 'Meine Presse',
+            primary: MuscleGroup.chest,
+            secondary: [MuscleGroup.triceps],
+            equipment: Equipment.machine,
+            isCustom: true),
+      ],
+      hiddenExercises: const ['Crunch'],
+      settings: const AppSettings(weightStep: 1.25, autoStartRest: false),
     );
     final back = PersistedState.fromJson(p.toJson());
     expect(back.xp, 1234);
@@ -36,9 +62,18 @@ void main() {
     expect(back.displayName, 'Justin');
     expect(back.restOverrides['Bankdruecken'], 180);
     expect(back.selectedProgramName, 'Upper / Lower');
-    expect(back.history.length, 1);
-    expect(back.history.first.tempo, '3-1-1');
-    expect(back.history.first.muscle, MuscleGroup.chest);
+    // Historie steckt in den Logs (nicht doppelt gespeichert).
+    expect(back.history, isEmpty);
+    expect(back.logs.length, 1);
+    final set = back.logs.first.sets.first;
+    expect(set.tempo, '3-1-1');
+    expect(set.muscle, MuscleGroup.chest);
+    expect(set.type, SetType.dropset);
+    expect(back.customExercises.single.secondary, [MuscleGroup.triceps]);
+    expect(back.customExercises.single.equipment, Equipment.machine);
+    expect(back.hiddenExercises, ['Crunch']);
+    expect(back.settings.weightStep, 1.25);
+    expect(back.settings.autoStartRest, false);
   });
 
   test('Fehlende Keys -> Defaults (Alt-Daten)', () {

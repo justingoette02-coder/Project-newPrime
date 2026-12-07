@@ -75,7 +75,7 @@ class LevelSystem {
   /// XP fuer einen Arbeitssatz: Basis + leichter Bonus fuer hohe Anstrengung.
   /// Gemeinsamer Kern fuer Live-Logging und Replay aus der Historie.
   static int _xpForWorkingSet(bool isWarmup, int reps, double? rpe) {
-    if (isWarmup || reps <= 0) return 0;
+    if (isWarmup || reps <= 0) return 0; // reps>0 bzw. Zeit-Satz (s.u.)
     int xp = baseSetXp;
     if (rpe != null && rpe >= 8) xp += 4;
     if (rpe != null && rpe >= 9.5) xp += 4;
@@ -83,8 +83,8 @@ class LevelSystem {
   }
 
   /// XP fuer einen bereits abgeschlossenen Satz aus der Historie.
-  static int xpForCompletedSet(CompletedSet s) =>
-      _xpForWorkingSet(s.isWarmup, s.reps, s.rpe);
+  static int xpForCompletedSet(CompletedSet s) => _xpForWorkingSet(
+      s.isWarmup, (s.durationSeconds ?? 0) > 0 ? 1 : s.reps, s.rpe);
 }
 
 /// Double Progression: erst Wdh bis zum oberen Limit, dann Gewicht rauf.
@@ -105,8 +105,9 @@ class Progression {
   static ProgressionSuggestion? suggest(
     List<CompletedSet> lastWorkingSets,
     int repMin,
-    int repMax,
-  ) {
+    int repMax, {
+    double increment = smallestIncrementKg,
+  }) {
     if (lastWorkingSets.isEmpty) return null;
 
     // Schwerster Arbeitssatz der letzten Einheit als Referenz.
@@ -114,7 +115,7 @@ class Progression {
 
     if (ref.reps >= repMax) {
       // Oberes Limit erreicht -> Gewicht hoch, Wdh zurueck auf Minimum.
-      final newWeight = ref.weight + smallestIncrementKg;
+      final newWeight = ref.weight + increment;
       return ProgressionSuggestion(
         newWeight,
         repMin,
@@ -139,6 +140,8 @@ class Progression {
 
 /// Standardpause pro Uebung basierend auf dem Rep-Bereich.
 class RestDefaults {
+  static const List<int> presets = [30, 45, 60, 90, 120, 150, 180, 240, 300];
+
   static int forExercise(ExerciseTemplate ex) {
     if (ex.repMax <= 8) return 180; // schwere Grunduebung
     if (ex.repMax <= 12) return 120; // mittlere Verbunduebung
@@ -179,7 +182,12 @@ class SessionScorer {
     int xp = 0;
     final prs = <String>{};
     for (final s in sets) {
-      if (s.isWarmup || s.reps <= 0) continue;
+      if (s.isWarmup) continue;
+      if (s.reps <= 0) {
+        // Zeit-Saetze (z.B. Plank) geben XP, aber keinen 1RM-PR.
+        xp += LevelSystem.xpForCompletedSet(s);
+        continue;
+      }
       xp += LevelSystem.xpForCompletedSet(s);
       final e1rm = s.estimated1RM;
       final prev = bestEst1RM[s.exerciseName] ?? 0.0;
@@ -291,5 +299,29 @@ class AuraDecay {
     if (overdue <= 0) return streak;
     final eff = streak - overdue;
     return eff < 0 ? 0 : eff;
+  }
+}
+
+/// Trainingsvolumen nach Saetzen pro Muskelgruppe (Hypertrophie-Standard:
+/// "harte Saetze pro Muskel und Woche"). Primaere Muskelgruppe zaehlt 1,
+/// jede sekundaere 0,5. Aufwaermsaetze zaehlen nicht.
+class MuscleVolume {
+  static Map<MuscleGroup, double> setsPerMuscle(
+    Iterable<CompletedSet> sets,
+    ExerciseDefinition? Function(String name) definitionFor,
+  ) {
+    final map = <MuscleGroup, double>{};
+    for (final s in sets) {
+      if (s.isWarmup) continue;
+      final def = definitionFor(s.exerciseName);
+      final primary = def?.primary ?? s.muscle;
+      if (primary == null) continue;
+      map[primary] = (map[primary] ?? 0) + 1;
+      for (final m in def?.secondary ?? const <MuscleGroup>[]) {
+        if (m == primary) continue;
+        map[m] = (map[m] ?? 0) + 0.5;
+      }
+    }
+    return map;
   }
 }
